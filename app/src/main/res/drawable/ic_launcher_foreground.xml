@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- Sun rays -->
+    <path
+        android:fillColor="#F59E0B"
+        android:pathData="M54,24 L57,38 L51,38 Z" />
+    <path
+        android:fillColor="#F59E0B"
+        android:pathData="M54,84 L57,70 L51,70 Z" />
+    <path
+        android:fillColor="#F59E0B"
+        android:pathData="M24,54 L38,57 L38,51 Z" />
+    <path
+        android:fillColor="#F59E0B"
+        android:pathData="M84,54 L70,57 L70,51 Z" />
+    <path
+        android:fillColor="#FBBF24"
+        android:pathData="M33,33 L43,40 L40,43 Z" />
+    <path
+        android:fillColor="#FBBF24"
+        android:pathData="M75,33 L65,40 L68,43 Z" />
+    <path
+        android:fillColor="#FBBF24"
+        android:pathData="M33,75 L43,68 L40,65 Z" />
+    <path
+        android:fillColor="#FBBF24"
+        android:pathData="M75,75 L65,68 L68,65 Z" />
+    <!-- Sun core -->
+    <path
+        android:fillColor="#F59E0B"
+        android:pathData="M54,38 m-16,0 a16,16 0 1,0 32,0 a16,16 0 1,0 -32,0" />
+    <path
+        android:fillColor="#FBBF24"
+        android:pathData="M54,38 m-10,0 a10,10 0 1,0 20,0 a10,10 0 1,0 -20,0" />
+</vector>

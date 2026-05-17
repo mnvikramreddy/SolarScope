@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project version="4">
+  <component name="ProjectModuleManager">
+    <modules>
+      <module fileurl="file://$PROJECT_DIR$/.idea/modules/feature/detail/SolarScope.feature.detail.unitTest.iml" filepath="$PROJECT_DIR$/.idea/modules/feature/detail/SolarScope.feature.detail.unitTest.iml" />
+      <module fileurl="file://$PROJECT_DIR$/.idea/modules/feature/favorites/SolarScope.feature.favorites.unitTest.iml" filepath="$PROJECT_DIR$/.idea/modules/feature/favorites/SolarScope.feature.favorites.unitTest.iml" />
+      <module fileurl="file://$PROJECT_DIR$/.idea/modules/feature/settings/SolarScope.feature.settings.androidTest.iml" filepath="$PROJECT_DIR$/.idea/modules/feature/settings/SolarScope.feature.settings.androidTest.iml" />
+      <module fileurl="file://$PROJECT_DIR$/.idea/modules/feature/settings/SolarScope.feature.settings.unitTest.iml" filepath="$PROJECT_DIR$/.idea/modules/feature/settings/SolarScope.feature.settings.unitTest.iml" />
+    </modules>
+  </component>
+</project>
