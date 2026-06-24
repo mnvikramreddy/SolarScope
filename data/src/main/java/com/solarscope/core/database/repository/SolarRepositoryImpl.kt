@@ -14,10 +14,15 @@ import com.solarscope.core.network.util.DateParser.parseIso
 import com.solarscope.core.network.util.WmoMapper
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
 import java.io.IOException
 import java.util.concurrent.TimeUnit
@@ -102,17 +107,47 @@ class SolarRepositoryImpl @Inject constructor(
         if (dao.countAll() == 0) dao.insertAll(offlineSeedData())
 
         return@withContext try {
-            var ok = 0
-            seedCities.forEach { city ->
-                runCatching {
-                    val existingFav = dao.getById(city.id)?.isFavorite ?: false
-                    val weather = api.getWeather(city.lat, city.lon)
-                    dao.insert(LocationEntity.fromDomain(
-                        weather.toSolarLocation(city.id, city.name, city.country, existingFav)
-                    ))
-                    ok++
-                }
+            val semaphore = Semaphore(5)  // Limit concurrent API calls to avoid overwhelming the service
+            val results = coroutineScope {
+                seedCities.map { city ->
+                   async {
+                       semaphore.withPermit {
+                           runCatching {
+                               val existing = dao.getById(city.id)
+                               val weather = api.getWeather(city.lat, city.lon)
+                               val fresh = weather.toSolarLocation(
+                                   city.id,
+                                   city.name,
+                                   city.country,
+                                   existing?.isFavorite ?: false,
+                               )
+                               if(existing!= null){
+                                   dao.updateWeatherData(
+                                       id = city.id,
+                                       temperature = fresh.temperature,
+                                       feelsLike = fresh.feelsLike,
+                                       uvIndex = fresh.uvIndex,
+                                       cloudCover = fresh.cloudCover,
+                                       sunshineHours = fresh.sunshineHours,
+                                       weatherDescription = fresh.weatherDescription,
+                                       weatherIcon = fresh.weatherIcon,
+                                       sunriseEpoch = fresh.sunriseEpoch,
+                                       sunsetEpoch = fresh.sunsetEpoch,
+                                       lastUpdated = fresh.lastUpdated
+                                   )
+                               }else{
+                                   dao.insert(
+                                       LocationEntity.fromDomain(
+                                           fresh
+                                       )
+                                   )
+                               }
+                           }.isSuccess
+                       }
+                   }
+                }.awaitAll()
             }
+            val ok = results.count { it }
             if (ok > 0) Resource.Success(Unit) else Resource.Error("No network — showing built-in data.")
         } catch (e: IOException) {
             Resource.Error("No internet connection — showing cached data.")
