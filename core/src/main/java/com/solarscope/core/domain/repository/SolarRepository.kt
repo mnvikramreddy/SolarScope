@@ -22,4 +22,6 @@ interface SolarRepository {
     suspend fun refreshLocations(): Resource<Unit>
 
     suspend fun toggleFavorite(locationId: String)
+
+    suspend fun deleteLocation(locationId: String)
 }

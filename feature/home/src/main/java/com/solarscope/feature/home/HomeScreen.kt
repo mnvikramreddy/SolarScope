@@ -151,17 +151,13 @@ fun HomeScreen(
                     onSortChange = viewModel::onSortOrderChange,
                     modifier = Modifier.padding(horizontal = 16.dp)
                 )
-            } else {
-                SearchHint(searchItems)
-            }
-
-            if (state.query.isBlank()) {
                 BrowseContent(
                     state = state,
                     onLocationClick = onLocationClick,
                     onFavoriteToggle = viewModel::onFavoriteToggle
                 )
             } else {
+                SearchHint(searchItems)
                 SearchContent(
                     state = state,
                     searchItems = searchItems,

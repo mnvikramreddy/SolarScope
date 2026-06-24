@@ -149,6 +149,11 @@ class HomeViewModel @Inject constructor(
         viewModelScope.launch { repository.toggleFavorite(id) }
     }
 
+    fun deleteLocation(id: String) {
+        viewModelScope.launch {
+            repository.deleteLocation(id)
+        }
+    }
     fun refresh() {
         viewModelScope.launch {
             _isRefreshing.value = true
