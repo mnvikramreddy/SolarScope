@@ -11,6 +11,7 @@ import com.solarscope.core.domain.repository.SolarRepository
 import com.solarscope.core.network.api.WeatherApiService
 import com.solarscope.core.network.dto.OpenMeteoWeatherDto
 import com.solarscope.core.network.util.WmoMapper
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flow
@@ -63,11 +64,15 @@ class SolarRepositoryImpl @Inject constructor(
         if (cached != null) {
             emit(Resource.Success(cached.toDomain()))
             if (isStale(cached.lastUpdated)) {
-                runCatching {
+                try {
                     val fresh = api.getWeather(cached.latitude, cached.longitude)
-                    dao.insert(LocationEntity.fromDomain(fresh.toSolarLocation(id, cached.name, cached.country, cached.isFavorite)))
-                }.onSuccess {
-                    dao.getById(id)?.let { emit(Resource.Success(it.toDomain())) }
+                    val updatedEntity = LocationEntity.fromDomain(fresh.toSolarLocation(id, cached.name, cached.country, cached.isFavorite))
+                    dao.insert(updatedEntity)
+                    emit(Resource.Success(updatedEntity.toDomain()))
+                }catch (e: CancellationException) {
+                    throw e  // Don't catch cancellations — they should propagate immediately
+                }catch (e: Exception) {
+                    emit(Resource.Error("Failed to refresh data", e))
                 }
             }
         } else {
