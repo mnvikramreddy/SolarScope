@@ -1,8 +1,10 @@
 package com.solarscope.core.domain.repository
 
+import androidx.paging.PagingSource
 import com.solarscope.core.domain.Resource
 import com.solarscope.core.domain.model.DailyForecast
 import com.solarscope.core.domain.model.SolarLocation
+import com.solarscope.core.domain.model.SolarRating
 import kotlinx.coroutines.flow.Flow
 
 interface SolarRepository {
@@ -22,4 +24,8 @@ interface SolarRepository {
     suspend fun refreshLocations(): Resource<Unit>
 
     suspend fun toggleFavorite(locationId: String)
+
+    suspend fun deleteLocation(locationId: String)
+
+    fun getPagingSource(sortOrder: SortOrder, rating: SolarRating?) : PagingSource<Int, SolarLocation>
 }

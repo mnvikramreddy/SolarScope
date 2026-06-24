@@ -6,6 +6,7 @@ data class DailyForecast(
     val temperatureMax: Double,
     val uvIndex: Double,
     val cloudCover: Int,
+    val sunshineHours: Double = 12.0, // estimated daylight hours of the day
     val weatherDescription: String,
     val weatherIcon: String
 ) {
@@ -17,7 +18,7 @@ data class DailyForecast(
         get() {
             val uvComponent = (uvIndex / 11.0).coerceAtMost(1.0) * 40
             val clearSkyComponent = ((100 - cloudCover) / 100.0) * 35
-            val daylightComponent = (12.0 / 16.0) * 25
+            val daylightComponent = (sunshineHours/ 16.0).coerceAtMost(1.0) * 25
             return (uvComponent + clearSkyComponent + daylightComponent).toInt().coerceIn(0, 100)
         }
 }

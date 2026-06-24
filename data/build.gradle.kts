@@ -10,7 +10,7 @@ android {
     compileSdk = 34
 
     defaultConfig {
-        minSdk = 24
+        minSdk = 26
         consumerProguardFiles("consumer-rules.pro")
     }
 
@@ -32,7 +32,6 @@ dependencies {
     implementation(libs.okhttp)
     implementation(libs.okhttp.logging)
     implementation(libs.moshi)
-    implementation(libs.moshi.kotlin)
     ksp(libs.moshi.codegen)
 
     // Room + DataStore
@@ -43,6 +42,7 @@ dependencies {
 
     // Paging 3 — PagingSource lives here
     implementation(libs.paging.runtime)
+    implementation(libs.room.paging)
 
     implementation(libs.hilt.android)
     ksp(libs.hilt.compiler)

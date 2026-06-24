@@ -1,21 +1,32 @@
 package com.solarscope.core.database.repository
 
+import androidx.paging.PagingSource
+import androidx.paging.PagingState
 import com.solarscope.core.common.Constants
 import com.solarscope.core.domain.Resource
 import com.solarscope.core.database.dao.LocationDao
 import com.solarscope.core.database.entity.LocationEntity
-import com.solarscope.core.database.paging.CitySearchPagingSource
 import com.solarscope.core.domain.model.DailyForecast
 import com.solarscope.core.domain.model.SolarLocation
+import com.solarscope.core.domain.model.SolarRating
 import com.solarscope.core.domain.repository.SolarRepository
+import com.solarscope.core.domain.repository.SortOrder
 import com.solarscope.core.network.api.WeatherApiService
 import com.solarscope.core.network.dto.OpenMeteoWeatherDto
+import com.solarscope.core.network.util.DateParser
+import com.solarscope.core.network.util.DateParser.parseIso
 import com.solarscope.core.network.util.WmoMapper
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
 import java.io.IOException
 import java.util.concurrent.TimeUnit
@@ -31,6 +42,7 @@ class SolarRepositoryImpl @Inject constructor(
     // Seed cities with known lat/lon — used for the default browse list
     private data class SeedCity(val id: String, val name: String, val country: String, val lat: Double, val lon: Double)
 
+/*
     private val seedCities = listOf(
         SeedCity("phoenix_us",     "Phoenix",     "Arizona, United States",    33.45, -112.07),
         SeedCity("los_angeles_us", "Los Angeles", "California, United States", 34.05, -118.24),
@@ -48,6 +60,7 @@ class SolarRepositoryImpl @Inject constructor(
         SeedCity("nairobi_ke",     "Nairobi",     "Nairobi, Kenya",            -1.29,   36.82),
         SeedCity("lima_pe",        "Lima",        "Lima Region, Peru",        -12.05,  -77.04)
     )
+*/
 
     // ─── Repository interface ─────────────────────────────────────────────────
 
@@ -63,11 +76,15 @@ class SolarRepositoryImpl @Inject constructor(
         if (cached != null) {
             emit(Resource.Success(cached.toDomain()))
             if (isStale(cached.lastUpdated)) {
-                runCatching {
+                try {
                     val fresh = api.getWeather(cached.latitude, cached.longitude)
-                    dao.insert(LocationEntity.fromDomain(fresh.toSolarLocation(id, cached.name, cached.country, cached.isFavorite)))
-                }.onSuccess {
-                    dao.getById(id)?.let { emit(Resource.Success(it.toDomain())) }
+                    val updatedEntity = LocationEntity.fromDomain(fresh.toSolarLocation(id, cached.name, cached.country, cached.isFavorite))
+                    dao.insert(updatedEntity)
+                    emit(Resource.Success(updatedEntity.toDomain()))
+                }catch (e: CancellationException) {
+                    throw e  // Don't catch cancellations — they should propagate immediately
+                }catch (e: Exception) {
+                    emit(Resource.Error("Failed to refresh data", e))
                 }
             }
         } else {
@@ -93,20 +110,55 @@ class SolarRepositoryImpl @Inject constructor(
      * 2. Refresh each seed city from Open-Meteo (no API key needed).
      */
     override suspend fun refreshLocations(): Resource<Unit> = withContext(Dispatchers.IO) {
-        if (dao.countAll() == 0) dao.insertAll(offlineSeedData())
+        //if (dao.countAll() == 0) dao.insertAll(offlineSeedData())
 
+        val locations = dao.getAll()
+        if(locations.isEmpty()){
+            return@withContext Resource.Success(Unit)
+        }
+       // val cities = dao.observeAll().firstOrNull() ?: return@withContext Resource.Error("Failed to load locations from database.")
         return@withContext try {
-            var ok = 0
-            seedCities.forEach { city ->
-                runCatching {
-                    val existingFav = dao.getById(city.id)?.isFavorite ?: false
-                    val weather = api.getWeather(city.lat, city.lon)
-                    dao.insert(LocationEntity.fromDomain(
-                        weather.toSolarLocation(city.id, city.name, city.country, existingFav)
-                    ))
-                    ok++
-                }
+            val semaphore = Semaphore(5)  // Limit concurrent API calls to avoid overwhelming the service
+            val results = coroutineScope {
+                locations.map { city ->
+                   async {
+                       semaphore.withPermit {
+                           runCatching {
+                               val existing = dao.getById(city.id)
+                               val weather = api.getWeather(city.latitude, city.longitude)
+                               val fresh = weather.toSolarLocation(
+                                   city.id,
+                                   city.name,
+                                   city.country,
+                                   existing?.isFavorite ?: false,
+                               )
+                               if(existing!= null){
+                                   dao.updateWeatherData(
+                                       id = city.id,
+                                       temperature = fresh.temperature,
+                                       feelsLike = fresh.feelsLike,
+                                       uvIndex = fresh.uvIndex,
+                                       cloudCover = fresh.cloudCover,
+                                       sunshineHours = fresh.sunshineHours,
+                                       weatherDescription = fresh.weatherDescription,
+                                       weatherIcon = fresh.weatherIcon,
+                                       sunriseEpoch = fresh.sunriseEpoch,
+                                       sunsetEpoch = fresh.sunsetEpoch,
+                                       lastUpdated = fresh.lastUpdated
+                                   )
+                               }else{
+                                   dao.insert(
+                                       LocationEntity.fromDomain(
+                                           fresh
+                                       )
+                                   )
+                               }
+                           }.isSuccess
+                       }
+                   }
+                }.awaitAll()
             }
+            val ok = results.count { it }
             if (ok > 0) Resource.Success(Unit) else Resource.Error("No network — showing built-in data.")
         } catch (e: IOException) {
             Resource.Error("No internet connection — showing cached data.")
@@ -120,14 +172,25 @@ class SolarRepositoryImpl @Inject constructor(
         dao.setFavorite(locationId, !current.isFavorite)
     }
 
+    override suspend fun deleteLocation(locationId: String) {
+        dao.deleteById(locationId)
+    }
+
+    override fun getPagingSource(
+        sortOrder: SortOrder,
+        rating: SolarRating?
+    ): PagingSource<Int, SolarLocation> {
+       return MappedPagingSource(dao.pagingSource(sortOrder.name, rating?.name))
+    }
+
     // ─── Mapping ─────────────────────────────────────────────────────────────
 
     private fun OpenMeteoWeatherDto.toSolarLocation(
         id: String, name: String, country: String, isFavorite: Boolean
     ): SolarLocation {
         val cur = current
-        val sunriseEpoch  = daily.sunrise.firstOrNull()?.let { CitySearchPagingSource.parseIso(it) } ?: 0L
-        val sunsetEpoch   = daily.sunset.firstOrNull()?.let { CitySearchPagingSource.parseIso(it) } ?: 0L
+        val sunriseEpoch  = daily.sunrise.firstOrNull()?.let { parseIso(it) } ?: 0L
+        val sunsetEpoch   = daily.sunset.firstOrNull()?.let { parseIso(it) } ?: 0L
         val sunshineHours = if (sunriseEpoch in 1..<sunsetEpoch)
             ((sunsetEpoch - sunriseEpoch) / 3600.0) * (1.0 - cur.cloudCover / 100.0)
         else 8.0
@@ -152,12 +215,18 @@ class SolarRepositoryImpl @Inject constructor(
     private fun OpenMeteoWeatherDto.toDailyForecasts(): List<DailyForecast> {
         val d = daily
         return d.time.indices.map { i ->
+            val sunriseEpoch = d.sunrise.getOrNull(i)?.let { parseIso(it) } ?: 0L
+            val sunsetEpoch = d.sunset.getOrNull(i)?.let { parseIso(it) } ?: 0L
+            val daylightHours = if (sunriseEpoch in 1..<sunsetEpoch)
+                (sunsetEpoch - sunriseEpoch) / 3600.0
+            else 12.0
             DailyForecast(
-                dateEpoch = CitySearchPagingSource.parseIso("${d.time[i]}T12:00"),
+                dateEpoch = parseIso("${d.time[i]}T12:00"),
                 temperatureMin = d.tempMin.getOrElse(i) { 0.0 },
                 temperatureMax = d.tempMax.getOrElse(i) { 0.0 },
                 uvIndex = d.uvIndexMax.getOrElse(i) { 0.0 },
                 cloudCover = 0,
+                sunshineHours = daylightHours,
                 weatherDescription = WmoMapper.toDescription(d.weatherCode.getOrElse(i) { 0 }),
                 weatherIcon = WmoMapper.toIconCode(d.weatherCode.getOrElse(i) { 0 })
             )
@@ -204,4 +273,28 @@ class SolarRepositoryImpl @Inject constructor(
         sunriseEpoch = 0L, sunsetEpoch = 0L,
         isFavorite = false, lastUpdated = updatedAt
     )
+}
+
+class MappedPagingSource(
+    private val original: PagingSource<Int, LocationEntity>
+) : PagingSource<Int, SolarLocation>() {
+
+    override suspend fun load(params: LoadParams<Int>): LoadResult<Int, SolarLocation> {
+        return when (val result = original.load(params)) {
+            is LoadResult.Page -> LoadResult.Page(
+                data = result.data.map { it.toDomain() },
+                prevKey = result.prevKey,
+                nextKey = result.nextKey
+            )
+
+            is LoadResult.Error -> LoadResult.Error(result.throwable)
+            is LoadResult.Invalid -> LoadResult.Invalid()
+        }
+    }
+
+    override fun getRefreshKey(state: PagingState<Int, SolarLocation>): Int? = null
+
+    init {
+        original.registerInvalidatedCallback { invalidate() }
+    }
 }

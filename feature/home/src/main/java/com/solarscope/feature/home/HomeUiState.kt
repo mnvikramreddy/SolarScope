@@ -4,10 +4,12 @@ import com.solarscope.core.domain.model.SolarLocation
 import com.solarscope.core.domain.model.SolarRating
 import com.solarscope.core.domain.repository.SortOrder
 import com.solarscope.core.domain.repository.TemperatureUnit
+import kotlinx.collections.immutable.ImmutableList
+import kotlinx.collections.immutable.persistentListOf
 
 data class HomeUiState(
-    val locations:       List<SolarLocation> = emptyList(),
-    val favorites:       List<SolarLocation> = emptyList(),
+    val locations:       ImmutableList<SolarLocation> = persistentListOf(),
+    val favorites:       ImmutableList<SolarLocation> = persistentListOf(),
     val query:           String              = "",
     val ratingFilter:    SolarRating?        = null,
     val sortOrder:       SortOrder           = SortOrder.SOLAR_SCORE_DESC,

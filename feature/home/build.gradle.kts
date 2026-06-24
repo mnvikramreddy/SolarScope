@@ -26,7 +26,6 @@ android {
 
 dependencies {
     implementation(project(":core"))
-    implementation(project(":data"))
 
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.lifecycle.runtime.ktx)
@@ -39,6 +38,8 @@ dependencies {
     implementation(libs.androidx.compose.material3)
     implementation(libs.androidx.compose.material.icons)
     debugImplementation(libs.androidx.compose.ui.tooling)
+
+    implementation(libs.kotlinX.collections.immutable)
 
     implementation(libs.hilt.android)
     implementation(libs.hilt.navigation.compose)

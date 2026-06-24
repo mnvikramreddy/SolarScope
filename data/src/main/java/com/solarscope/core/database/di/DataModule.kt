@@ -5,10 +5,14 @@ import androidx.room.Room
 import com.solarscope.core.common.Constants
 import com.solarscope.core.database.SolarDatabase
 import com.solarscope.core.database.dao.LocationDao
+import com.solarscope.core.database.paging.CitySearchPagingSourceFactoryImpl
 import com.solarscope.core.database.preferences.UserPreferencesRepositoryImpl
 import com.solarscope.core.database.repository.SolarRepositoryImpl
+import com.solarscope.core.domain.network.NetworkMonitor
+import com.solarscope.core.domain.paging.CitySearchPagingSourceFactory
 import com.solarscope.core.domain.repository.SolarRepository
 import com.solarscope.core.domain.repository.UserPreferencesRepository
+import com.solarscope.core.network.NetworkMonitorImpl
 import dagger.Binds
 import dagger.Module
 import dagger.Provides
@@ -30,10 +34,6 @@ object DataModule {
     @Provides
     fun provideLocationDao(database: SolarDatabase): LocationDao = database.locationDao()
 
-    @Provides @Singleton
-    fun providePreferencesRepository(
-        @ApplicationContext context: Context
-    ): UserPreferencesRepository = UserPreferencesRepositoryImpl(context)
 }
 
 @Module
@@ -42,4 +42,13 @@ abstract class RepositoryModule {
 
     @Binds @Singleton
     abstract fun bindSolarRepository(impl: SolarRepositoryImpl): SolarRepository
+
+    @Binds @Singleton
+    abstract fun bindUserPreferencesRepository(impl: UserPreferencesRepositoryImpl): UserPreferencesRepository
+
+    @Binds @Singleton
+    abstract fun bindNetworkMonitor(impl: NetworkMonitorImpl): NetworkMonitor
+
+    @Binds @Singleton
+    abstract fun bindCitySearchPagingSourceFactory(impl: CitySearchPagingSourceFactoryImpl): CitySearchPagingSourceFactory
 }

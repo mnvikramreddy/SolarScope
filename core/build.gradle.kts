@@ -37,6 +37,8 @@ dependencies {
     debugImplementation(libs.androidx.compose.ui.tooling)
 
     implementation(libs.coil.compose)
+    // Paging 3 — PagingSource lives here
+    implementation(libs.paging.runtime)
 
     //Testing
     testImplementation(libs.junit)

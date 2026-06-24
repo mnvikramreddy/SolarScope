@@ -5,6 +5,7 @@ import android.net.ConnectivityManager
 import android.net.Network
 import android.net.NetworkCapabilities
 import android.net.NetworkRequest
+import com.solarscope.core.domain.network.NetworkMonitor
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.Flow
@@ -18,10 +19,10 @@ import javax.inject.Singleton
  * Used by the UI layer to show offline banners and trigger automatic retries.
  */
 @Singleton
-class NetworkMonitor @Inject constructor(
+class NetworkMonitorImpl @Inject constructor(
     @ApplicationContext private val context: Context
-) {
-    val isOnline: Flow<Boolean> = callbackFlow {
+): NetworkMonitor  {
+    override val isOnline: Flow<Boolean> = callbackFlow {
         val connectivityManager = context.getSystemService(ConnectivityManager::class.java)
 
         val callback = object : ConnectivityManager.NetworkCallback() {
