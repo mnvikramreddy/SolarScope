@@ -10,10 +10,9 @@ import com.solarscope.core.network.api.GeocodingApiService
 import com.solarscope.core.network.api.WeatherApiService
 import com.solarscope.core.network.dto.CityResultDto
 import com.solarscope.core.network.dto.OpenMeteoWeatherDto
+import com.solarscope.core.network.util.DateParser.parseIso
 import com.solarscope.core.network.util.WmoMapper
 import java.io.IOException
-import java.text.SimpleDateFormat
-import java.util.Locale
 import java.util.concurrent.TimeUnit
 import javax.inject.Inject
 
@@ -160,11 +159,6 @@ class CitySearchPagingSource(
         lastUpdated = System.currentTimeMillis() - TimeUnit.HOURS.toMillis(2)
     )
 
-    companion object {
-        private val isoFmt = SimpleDateFormat("yyyy-MM-dd'T'HH:mm", Locale.getDefault())
-        fun parseIso(s: String): Long =
-            runCatching { isoFmt.parse(s)!!.time / 1000L }.getOrDefault(0L)
-    }
 }
 
 // ─── Factory — injected into HomeViewModel via Hilt ──────────────────────────

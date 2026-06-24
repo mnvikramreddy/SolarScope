@@ -4,12 +4,13 @@ import com.solarscope.core.common.Constants
 import com.solarscope.core.domain.Resource
 import com.solarscope.core.database.dao.LocationDao
 import com.solarscope.core.database.entity.LocationEntity
-import com.solarscope.core.database.paging.CitySearchPagingSource
 import com.solarscope.core.domain.model.DailyForecast
 import com.solarscope.core.domain.model.SolarLocation
 import com.solarscope.core.domain.repository.SolarRepository
 import com.solarscope.core.network.api.WeatherApiService
 import com.solarscope.core.network.dto.OpenMeteoWeatherDto
+import com.solarscope.core.network.util.DateParser
+import com.solarscope.core.network.util.DateParser.parseIso
 import com.solarscope.core.network.util.WmoMapper
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -131,8 +132,8 @@ class SolarRepositoryImpl @Inject constructor(
         id: String, name: String, country: String, isFavorite: Boolean
     ): SolarLocation {
         val cur = current
-        val sunriseEpoch  = daily.sunrise.firstOrNull()?.let { CitySearchPagingSource.parseIso(it) } ?: 0L
-        val sunsetEpoch   = daily.sunset.firstOrNull()?.let { CitySearchPagingSource.parseIso(it) } ?: 0L
+        val sunriseEpoch  = daily.sunrise.firstOrNull()?.let { parseIso(it) } ?: 0L
+        val sunsetEpoch   = daily.sunset.firstOrNull()?.let { parseIso(it) } ?: 0L
         val sunshineHours = if (sunriseEpoch in 1..<sunsetEpoch)
             ((sunsetEpoch - sunriseEpoch) / 3600.0) * (1.0 - cur.cloudCover / 100.0)
         else 8.0
@@ -158,7 +159,7 @@ class SolarRepositoryImpl @Inject constructor(
         val d = daily
         return d.time.indices.map { i ->
             DailyForecast(
-                dateEpoch = CitySearchPagingSource.parseIso("${d.time[i]}T12:00"),
+                dateEpoch = parseIso("${d.time[i]}T12:00"),
                 temperatureMin = d.tempMin.getOrElse(i) { 0.0 },
                 temperatureMax = d.tempMax.getOrElse(i) { 0.0 },
                 uvIndex = d.uvIndexMax.getOrElse(i) { 0.0 },
