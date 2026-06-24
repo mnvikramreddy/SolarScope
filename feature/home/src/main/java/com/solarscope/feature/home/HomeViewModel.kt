@@ -19,6 +19,7 @@ import com.solarscope.core.domain.repository.UserPreferencesRepository
 import com.solarscope.core.domain.usecase.GetSolarLocationsUseCase
 import com.solarscope.core.domain.usecase.LocationFilter
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.collections.immutable.toImmutableList
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.channels.Channel
@@ -110,7 +111,7 @@ class HomeViewModel @Inject constructor(
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), PagingData.empty())
 
     // Browse-mode locations: reactive to query, filter, and sort preference
- /*   private val browseContent: StateFlow<List<SolarLocation>> = combine(
+    private val browseContent: StateFlow<List<SolarLocation>> = combine(
         _query.debounce(Constants.SEARCH_DEBOUNCE_MS).distinctUntilChanged(),
         _ratingFilter,
         preferences.preferences
@@ -125,7 +126,6 @@ class HomeViewModel @Inject constructor(
             viewModelScope,
             SharingStarted.WhileSubscribed(5_000), emptyList()
         )
-*/
 
     val uiState: StateFlow<HomeUiState> = combine(
         browseContent,
@@ -139,10 +139,10 @@ class HomeViewModel @Inject constructor(
         ) { prefs, isRefresh, online ->
             Triple(prefs, isRefresh, online)
         }
-    ) { locations, favorites, query, ratingFilter, (prefs, isRefresh, online) ->
+    ) {  locations, favorites, query, ratingFilter, (prefs, isRefresh, online) ->
         HomeUiState(
-            locations = locations,
-            favorites = favorites,
+            locations = locations.toImmutableList(),
+            favorites = favorites.toImmutableList(),
             query = query,
             ratingFilter = ratingFilter,
             sortOrder = prefs.sortOrder,

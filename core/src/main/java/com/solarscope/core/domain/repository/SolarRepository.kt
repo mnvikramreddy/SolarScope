@@ -26,4 +26,6 @@ interface SolarRepository {
     suspend fun toggleFavorite(locationId: String)
 
     suspend fun deleteLocation(locationId: String)
+
+    fun getPagingSource(sortOrder: SortOrder, rating: SolarRating?) : PagingSource<Int, SolarLocation>
 }

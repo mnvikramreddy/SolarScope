@@ -120,12 +120,12 @@ class SolarRepositoryImpl @Inject constructor(
         return@withContext try {
             val semaphore = Semaphore(5)  // Limit concurrent API calls to avoid overwhelming the service
             val results = coroutineScope {
-                seedCities.map { city ->
+                locations.map { city ->
                    async {
                        semaphore.withPermit {
                            runCatching {
                                val existing = dao.getById(city.id)
-                               val weather = api.getWeather(city.lat, city.lon)
+                               val weather = api.getWeather(city.latitude, city.longitude)
                                val fresh = weather.toSolarLocation(
                                    city.id,
                                    city.name,
@@ -174,6 +174,13 @@ class SolarRepositoryImpl @Inject constructor(
 
     override suspend fun deleteLocation(locationId: String) {
         dao.deleteById(locationId)
+    }
+
+    override fun getPagingSource(
+        sortOrder: SortOrder,
+        rating: SolarRating?
+    ): PagingSource<Int, SolarLocation> {
+       return MappedPagingSource(dao.pagingSource(sortOrder.name, rating?.name))
     }
 
     // ─── Mapping ─────────────────────────────────────────────────────────────

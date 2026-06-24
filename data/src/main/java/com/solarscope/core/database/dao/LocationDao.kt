@@ -96,4 +96,21 @@ interface LocationDao {
         sunsetEpoch: Long,
         lastUpdated: Long
     )
+
+
+    @Query("""
+    SELECT * FROM locations
+    WHERE (:rating IS NULL 
+        OR (:rating = 'LOW'       AND (CAST(uvIndex AS REAL)/11.0*40 + (100-cloudCover)/100.0*35 + CAST(sunshineHours AS REAL)/16.0*25) BETWEEN 0 AND 30)
+        OR (:rating = 'MODERATE'  AND (CAST(uvIndex AS REAL)/11.0*40 + (100-cloudCover)/100.0*35 + CAST(sunshineHours AS REAL)/16.0*25) BETWEEN 31 AND 60)
+        OR (:rating = 'HIGH'      AND (CAST(uvIndex AS REAL)/11.0*40 + (100-cloudCover)/100.0*35 + CAST(sunshineHours AS REAL)/16.0*25) BETWEEN 61 AND 80)
+        OR (:rating = 'EXCELLENT' AND (CAST(uvIndex AS REAL)/11.0*40 + (100-cloudCover)/100.0*35 + CAST(sunshineHours AS REAL)/16.0*25) BETWEEN 81 AND 100))
+    ORDER BY
+        CASE WHEN :sortOrder = 'SOLAR_SCORE_DESC' THEN
+            (CAST(uvIndex AS REAL)/11.0*40 + (100-cloudCover)/100.0*35 + CAST(sunshineHours AS REAL)/16.0*25)
+        END DESC,
+        CASE WHEN :sortOrder = 'NAME_ASC' THEN name END ASC,
+        CASE WHEN :sortOrder = 'TEMPERATURE_DESC' THEN temperature END DESC
+""")
+    fun pagingSource(sortOrder: String, rating: String?): PagingSource<Int, LocationEntity>
 }
