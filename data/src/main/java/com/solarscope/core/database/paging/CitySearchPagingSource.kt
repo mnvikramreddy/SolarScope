@@ -6,6 +6,7 @@ import com.solarscope.core.common.Constants
 import com.solarscope.core.database.dao.LocationDao
 import com.solarscope.core.database.entity.LocationEntity
 import com.solarscope.core.domain.model.SolarLocation
+import com.solarscope.core.domain.paging.CitySearchPagingSourceFactory
 import com.solarscope.core.network.api.GeocodingApiService
 import com.solarscope.core.network.api.WeatherApiService
 import com.solarscope.core.network.dto.CityResultDto
@@ -163,10 +164,10 @@ class CitySearchPagingSource(
 
 // ─── Factory — injected into HomeViewModel via Hilt ──────────────────────────
 
-class CitySearchPagingSourceFactory @Inject constructor(
+class CitySearchPagingSourceFactoryImpl @Inject constructor(
     private val geocodingApi: GeocodingApiService,
     private val weatherApi: WeatherApiService,
     private val dao: LocationDao
-) {
-    fun create(query: String) = CitySearchPagingSource(geocodingApi, weatherApi, dao, query)
+): CitySearchPagingSourceFactory {
+   override fun create(query: String) = CitySearchPagingSource(geocodingApi, weatherApi, dao, query)
 }

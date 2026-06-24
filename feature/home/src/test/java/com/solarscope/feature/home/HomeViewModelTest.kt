@@ -3,13 +3,13 @@ package com.solarscope.feature.home
 import androidx.lifecycle.SavedStateHandle
 import app.cash.turbine.test
 import com.solarscope.core.domain.Resource
-import com.solarscope.core.database.paging.CitySearchPagingSourceFactory
 import com.solarscope.core.domain.model.SolarLocation
+import com.solarscope.core.domain.network.NetworkMonitor
+import com.solarscope.core.domain.paging.CitySearchPagingSourceFactory
 import com.solarscope.core.domain.repository.SolarRepository
 import com.solarscope.core.domain.repository.UserPreferences
 import com.solarscope.core.domain.repository.UserPreferencesRepository
 import com.solarscope.core.domain.usecase.GetSolarLocationsUseCase
-import com.solarscope.core.network.NetworkMonitor
 import io.mockk.coEvery
 import io.mockk.every
 import io.mockk.mockk
@@ -23,7 +23,6 @@ import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
 import org.junit.After
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test

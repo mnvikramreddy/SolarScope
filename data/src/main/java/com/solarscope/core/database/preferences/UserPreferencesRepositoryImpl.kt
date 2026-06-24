@@ -11,15 +11,17 @@ import com.solarscope.core.domain.repository.SortOrder
 import com.solarscope.core.domain.repository.TemperatureUnit
 import com.solarscope.core.domain.repository.UserPreferences
 import com.solarscope.core.domain.repository.UserPreferencesRepository
+import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
+import javax.inject.Inject
 import javax.inject.Singleton
 
 private val Context.dataStore: DataStore<Preferences> by preferencesDataStore(name = Constants.PREFERENCES_NAME)
 
 @Singleton
-class UserPreferencesRepositoryImpl(
-    private val context: Context
+class UserPreferencesRepositoryImpl @Inject constructor(
+   @ApplicationContext private val context: Context
 ) : UserPreferencesRepository {
 
     private val temperatureUnitKey = stringPreferencesKey("temperature_unit")
