@@ -29,6 +29,13 @@ interface LocationDao {
     @Query("SELECT COUNT(*) FROM locations")
     suspend fun countAll(): Int
 
+
+    @Query("SELECT * FROM locations")
+    suspend fun getAll(): List<LocationEntity>
+
+    @Query("DELETE FROM locations WHERE id LIKE '%' || :id || '%'")
+    suspend fun deleteById(id: String)
+
     /** Used by PagingSource for the empty-search (browse all) case. */
     @Query("SELECT * FROM locations ORDER BY name ASC LIMIT :limit OFFSET :offset")
     suspend fun getAllPaged(limit: Int, offset: Int): List<LocationEntity>

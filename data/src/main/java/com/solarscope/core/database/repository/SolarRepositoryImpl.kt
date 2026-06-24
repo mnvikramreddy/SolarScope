@@ -38,6 +38,7 @@ class SolarRepositoryImpl @Inject constructor(
     // Seed cities with known lat/lon — used for the default browse list
     private data class SeedCity(val id: String, val name: String, val country: String, val lat: Double, val lon: Double)
 
+/*
     private val seedCities = listOf(
         SeedCity("phoenix_us",     "Phoenix",     "Arizona, United States",    33.45, -112.07),
         SeedCity("los_angeles_us", "Los Angeles", "California, United States", 34.05, -118.24),
@@ -55,6 +56,7 @@ class SolarRepositoryImpl @Inject constructor(
         SeedCity("nairobi_ke",     "Nairobi",     "Nairobi, Kenya",            -1.29,   36.82),
         SeedCity("lima_pe",        "Lima",        "Lima Region, Peru",        -12.05,  -77.04)
     )
+*/
 
     // ─── Repository interface ─────────────────────────────────────────────────
 
@@ -104,8 +106,13 @@ class SolarRepositoryImpl @Inject constructor(
      * 2. Refresh each seed city from Open-Meteo (no API key needed).
      */
     override suspend fun refreshLocations(): Resource<Unit> = withContext(Dispatchers.IO) {
-        if (dao.countAll() == 0) dao.insertAll(offlineSeedData())
+        //if (dao.countAll() == 0) dao.insertAll(offlineSeedData())
 
+        val locations = dao.getAll()
+        if(locations.isEmpty()){
+            return@withContext Resource.Success(Unit)
+        }
+       // val cities = dao.observeAll().firstOrNull() ?: return@withContext Resource.Error("Failed to load locations from database.")
         return@withContext try {
             val semaphore = Semaphore(5)  // Limit concurrent API calls to avoid overwhelming the service
             val results = coroutineScope {
@@ -159,6 +166,10 @@ class SolarRepositoryImpl @Inject constructor(
     override suspend fun toggleFavorite(locationId: String) = withContext(Dispatchers.IO) {
         val current = dao.getById(locationId) ?: return@withContext
         dao.setFavorite(locationId, !current.isFavorite)
+    }
+
+    override suspend fun deleteLocation(locationId: String) {
+        dao.deleteById(locationId)
     }
 
     // ─── Mapping ─────────────────────────────────────────────────────────────
