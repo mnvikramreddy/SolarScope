@@ -158,12 +158,18 @@ class SolarRepositoryImpl @Inject constructor(
     private fun OpenMeteoWeatherDto.toDailyForecasts(): List<DailyForecast> {
         val d = daily
         return d.time.indices.map { i ->
+            val sunriseEpoch = d.sunrise.getOrNull(i)?.let { parseIso(it) } ?: 0L
+            val sunsetEpoch = d.sunset.getOrNull(i)?.let { parseIso(it) } ?: 0L
+            val daylightHours = if (sunriseEpoch in 1..<sunsetEpoch)
+                (sunsetEpoch - sunriseEpoch) / 3600.0
+            else 12.0
             DailyForecast(
                 dateEpoch = parseIso("${d.time[i]}T12:00"),
                 temperatureMin = d.tempMin.getOrElse(i) { 0.0 },
                 temperatureMax = d.tempMax.getOrElse(i) { 0.0 },
                 uvIndex = d.uvIndexMax.getOrElse(i) { 0.0 },
                 cloudCover = 0,
+                sunshineHours = daylightHours,
                 weatherDescription = WmoMapper.toDescription(d.weatherCode.getOrElse(i) { 0 }),
                 weatherIcon = WmoMapper.toIconCode(d.weatherCode.getOrElse(i) { 0 })
             )
