@@ -25,18 +25,15 @@ import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.launchIn
-import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.stateIn
-import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import javax.inject.Inject
 
@@ -51,9 +48,14 @@ class HomeViewModel @Inject constructor(
     private val savedStateHandle: SavedStateHandle
 ) : ViewModel() {
 
-    private val _state = MutableStateFlow(HomeUiState(query = savedStateHandle[KEY_QUERY] ?: ""))
-    val uiState: StateFlow<HomeUiState> = _state.asStateFlow()
+    private val _query = savedStateHandle.getStateFlow(KEY_QUERY, "")
 
+    private val _ratingFilter = MutableStateFlow<SolarRating?>(null)
+
+    // private val _state = MutableStateFlow(HomeUiState())
+    //  val uiState: StateFlow<HomeUiState> = _state.asStateFlow()
+
+    private val _isRefreshing = MutableStateFlow(false)
     private val _snackBarEvents = Channel<String>(Channel.BUFFERED)
     val snackBarEvents = _snackBarEvents.receiveAsFlow()
 
@@ -61,8 +63,7 @@ class HomeViewModel @Inject constructor(
     // Using _query directly (not _state) avoids triggering the 300ms debounce
     // window on every unrelated state change (isRefreshing, offline flag, etc.)
     val searchPagingFlow: StateFlow<PagingData<SolarLocation>> =
-        _state.map { it.query }
-            .distinctUntilChanged()
+        _query
             .debounce(Constants.SEARCH_DEBOUNCE_MS)    // ← debounce only query
             .filter { it.isNotBlank() }
             .flatMapLatest { query ->
@@ -77,47 +78,56 @@ class HomeViewModel @Inject constructor(
             .cachedIn(viewModelScope)
             .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), PagingData.empty())
 
-    init {
-        // Browse-mode locations: reactive to query, filter, and sort preference
-        combine(
-            _state.map { it.query }.debounce(Constants.SEARCH_DEBOUNCE_MS).distinctUntilChanged(),
-            _state.map { it.ratingFilter }.distinctUntilChanged(),
-            preferences.preferences
-        ) { q, rating, prefs ->
-            LocationFilter(
-                query = if (q.isBlank()) q else "",  // only filter locally when browsing
-                rating = rating,
-                sortOrder = prefs.sortOrder
-            )
-        }.debounce(Constants.SEARCH_DEBOUNCE_MS)
-            .flatMapLatest { filter -> getLocations(filter) }
-            .onEach { locations ->
-                _state.update {
-                    it.copy(locations = if (it.query.isBlank()) locations else emptyList())
-                }
-            }.launchIn(viewModelScope)
 
-        // Favorites
-        repository.getFavorites()
-            .onEach { favs -> _state.update { it.copy(favorites = favs) } }
-            .launchIn(viewModelScope)
-
-        // User preferences (temperature unit + sort order)
+    // Browse-mode locations: reactive to query, filter, and sort preference
+    private val browseContent: StateFlow<List<SolarLocation>> = combine(
+        _query.debounce(Constants.SEARCH_DEBOUNCE_MS).distinctUntilChanged(),
+        _ratingFilter,
         preferences.preferences
-            .onEach { prefs ->
-                _state.update {
-                    it.copy(
-                        temperatureUnit = prefs.temperatureUnit,
-                        sortOrder = prefs.sortOrder
-                    )
-                }
-            }.launchIn(viewModelScope)
+    ) { q, rating, prefs ->
+        LocationFilter(
+            query = q.ifBlank { "" },  // only filter locally when browsing
+            rating = rating,
+            sortOrder = prefs.sortOrder
+        )
+    }.distinctUntilChanged()
+        .flatMapLatest { filter -> getLocations(filter) }.stateIn(
+            viewModelScope,
+            SharingStarted.WhileSubscribed(5_000), emptyList()
+        )
 
+
+    val uiState: StateFlow<HomeUiState> = combine(
+        browseContent,
+        repository.getFavorites(),
+        _query,
+        _ratingFilter,
+        combine(
+            preferences.preferences,
+            _isRefreshing,
+            networkMonitor.isOnline.distinctUntilChanged()
+        ) { prefs, isRefresh, online ->
+            Triple(prefs, isRefresh, online)
+        }
+    ) { locations, favorites, query, ratingFilter, (prefs, isRefresh, online) ->
+        HomeUiState(
+            locations = locations,
+            favorites = favorites,
+            query = query,
+            ratingFilter = ratingFilter,
+            sortOrder = prefs.sortOrder,
+            temperatureUnit = prefs.temperatureUnit,
+            isRefreshing = isRefresh,
+            isOffline = !online
+        )
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), HomeUiState())
+
+    init {
         // Network connectivity
         networkMonitor.isOnline
             .distinctUntilChanged()
             .onEach { online ->
-                _state.update { it.copy(isOffline = !online) }
+                //_state.update { it.copy(isOffline = !online) }
                 if (online) refresh()
             }.launchIn(viewModelScope)
     }
@@ -125,11 +135,10 @@ class HomeViewModel @Inject constructor(
     fun onQueryChange(query: String) {
         // Persist query via SavedStateHandle — survives process death
         savedStateHandle[KEY_QUERY] = query
-        _state.update { it.copy(query = query) }
     }
 
     fun onRatingFilterChange(rating: SolarRating?) {
-        _state.update { it.copy(ratingFilter = rating) }
+        _ratingFilter.value = rating
     }
 
     fun onSortOrderChange(order: SortOrder) {
@@ -142,18 +151,15 @@ class HomeViewModel @Inject constructor(
 
     fun refresh() {
         viewModelScope.launch {
-            _state.update { it.copy(isRefreshing = true) }
+            _isRefreshing.value = true
             val message = when (val result = repository.refreshLocations()) {
                 is Resource.Error -> "Failed to refresh: ${result.message ?: "Unknown error"}"
                 is Resource.Success -> "Locations refreshed successfully"
                 else -> null
             }
             message?.let { _snackBarEvents.send(it) }
-            _state.update {
-                it.copy(
-                    isRefreshing = false,
-                )
-            }
+            _isRefreshing.value = false
+
         }
     }
 
