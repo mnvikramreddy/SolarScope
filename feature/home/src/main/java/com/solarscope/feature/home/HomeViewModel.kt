@@ -78,9 +78,39 @@ class HomeViewModel @Inject constructor(
             .cachedIn(viewModelScope)
             .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), PagingData.empty())
 
+    // ─── Single unified paging flow ─────────────────────────────────────────────
+
+    val locationsPagingFlow: StateFlow<PagingData<SolarLocation>> = combine(
+        _query.debounce(Constants.SEARCH_DEBOUNCE_MS).distinctUntilChanged(),
+        _ratingFilter,
+        preferences.preferences
+    ) { query, rating, prefs ->
+        Triple(query, rating, prefs)
+    }
+        .distinctUntilChanged()
+        .flatMapLatest { (query, rating, prefs) ->
+            Pager(
+                config = PagingConfig(
+                    pageSize = Constants.PAGE_SIZE,
+                    enablePlaceholders = false
+                ),
+                pagingSourceFactory = {
+                    if (query.isBlank()) {
+                        // Browse mode — read from Room with sort in SQL
+                        repository.getPagingSource(prefs.sortOrder, rating)
+
+                    } else {
+                        // Search mode — fetch from API
+                        pagingSourceFactory.create(query)
+                    }
+                }
+            ).flow
+        }
+        .cachedIn(viewModelScope)
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), PagingData.empty())
 
     // Browse-mode locations: reactive to query, filter, and sort preference
-    private val browseContent: StateFlow<List<SolarLocation>> = combine(
+ /*   private val browseContent: StateFlow<List<SolarLocation>> = combine(
         _query.debounce(Constants.SEARCH_DEBOUNCE_MS).distinctUntilChanged(),
         _ratingFilter,
         preferences.preferences
@@ -95,7 +125,7 @@ class HomeViewModel @Inject constructor(
             viewModelScope,
             SharingStarted.WhileSubscribed(5_000), emptyList()
         )
-
+*/
 
     val uiState: StateFlow<HomeUiState> = combine(
         browseContent,

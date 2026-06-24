@@ -42,6 +42,7 @@ dependencies {
 
     // Paging 3 — PagingSource lives here
     implementation(libs.paging.runtime)
+    implementation(libs.room.paging)
 
     implementation(libs.hilt.android)
     ksp(libs.hilt.compiler)

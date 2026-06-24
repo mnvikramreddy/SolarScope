@@ -1,12 +1,16 @@
 package com.solarscope.core.database.repository
 
+import androidx.paging.PagingSource
+import androidx.paging.PagingState
 import com.solarscope.core.common.Constants
 import com.solarscope.core.domain.Resource
 import com.solarscope.core.database.dao.LocationDao
 import com.solarscope.core.database.entity.LocationEntity
 import com.solarscope.core.domain.model.DailyForecast
 import com.solarscope.core.domain.model.SolarLocation
+import com.solarscope.core.domain.model.SolarRating
 import com.solarscope.core.domain.repository.SolarRepository
+import com.solarscope.core.domain.repository.SortOrder
 import com.solarscope.core.network.api.WeatherApiService
 import com.solarscope.core.network.dto.OpenMeteoWeatherDto
 import com.solarscope.core.network.util.DateParser
@@ -262,4 +266,28 @@ class SolarRepositoryImpl @Inject constructor(
         sunriseEpoch = 0L, sunsetEpoch = 0L,
         isFavorite = false, lastUpdated = updatedAt
     )
+}
+
+class MappedPagingSource(
+    private val original: PagingSource<Int, LocationEntity>
+) : PagingSource<Int, SolarLocation>() {
+
+    override suspend fun load(params: LoadParams<Int>): LoadResult<Int, SolarLocation> {
+        return when (val result = original.load(params)) {
+            is LoadResult.Page -> LoadResult.Page(
+                data = result.data.map { it.toDomain() },
+                prevKey = result.prevKey,
+                nextKey = result.nextKey
+            )
+
+            is LoadResult.Error -> LoadResult.Error(result.throwable)
+            is LoadResult.Invalid -> LoadResult.Invalid()
+        }
+    }
+
+    override fun getRefreshKey(state: PagingState<Int, SolarLocation>): Int? = null
+
+    init {
+        original.registerInvalidatedCallback { invalidate() }
+    }
 }

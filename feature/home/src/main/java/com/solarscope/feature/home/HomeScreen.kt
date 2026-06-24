@@ -84,7 +84,7 @@ fun HomeScreen(
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     // searchPagingFlow is only collected (and active) when query is non-blank
-    val searchItems = viewModel.searchPagingFlow.collectAsLazyPagingItems()
+    val searchItems = viewModel.locationsPagingFlow.collectAsLazyPagingItems()
     val snackbar = remember { SnackbarHostState() }
 
     LaunchedEffect(viewModel) {
@@ -155,7 +155,7 @@ fun HomeScreen(
                     state = state,
                     onLocationClick = onLocationClick,
                     onFavoriteToggle = viewModel::onFavoriteToggle
-                )
+                )*/
             } else {
                 SearchHint(searchItems)
                 SearchContent(
@@ -165,6 +165,12 @@ fun HomeScreen(
                     onFavoriteToggle = viewModel::onFavoriteToggle,
                     onRetry = { searchItems.retry() })
             }
+            SearchContent(
+                state = state,
+                searchItems = searchItems,
+                onLocationClick = onLocationClick,
+                onFavoriteToggle = viewModel::onFavoriteToggle,
+                onRetry = { searchItems.retry() })
         }
     }
 }
@@ -251,8 +257,29 @@ private fun SearchContent(
         )
 
         else -> LazyColumn(contentPadding = PaddingValues(horizontal = 16.dp, vertical = 4.dp)) {
-            item { SectionLabel("Search results") }
+          //  item { SectionLabel("Search results") }
 
+            // Favorites horizontal cards
+            if (state.favorites.isNotEmpty()) {
+                item { SectionLabel("Favorites") }
+                item {
+                    LazyRow(
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        contentPadding = PaddingValues(vertical = 4.dp, horizontal = 2.dp)
+                    ) {
+                        items(state.favorites, key = { "fav-${it.id}" }) { loc ->
+                            FavoriteCard(
+                                location = loc,
+                                temperatureUnit = state.temperatureUnit,
+                                onClick = { onLocationClick(loc.id) },
+                                onRemove = { onFavoriteToggle(loc.id) })
+                        }
+                    }
+                    Spacer(Modifier.height(12.dp))
+                }
+            }
+
+            item { SectionLabel("All locations") }
             items(count = searchItems.itemCount, key = searchItems.itemKey { it.id }) { index ->
                 val location = searchItems[index]
                 if (location != null) {
